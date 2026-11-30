@@ -1,0 +1,115 @@
+# Posty — deploy-anywhere stack using a prebuilt image (no local build, no reverse proxy).
+# Requires an image you built and pushed, e.g. `ghcr.io/you/posty:latest`.
+#
+#   cp .env.deploy.example .env
+#   # edit .env: set POSTY_IMAGE to your pushed image, APP_KEY, secrets
+#   docker compose -f docker-compose.deploy.yml up -d
+#
+# App is exposed directly on http://<host>:${APP_PORT:-8000}
+
+name: posty
+
+services:
+    app:
+        image: ${POSTY_IMAGE:-ghcr.io/your-username/posty:latest}
+        container_name: posty-app
+        ports:
+            - "${APP_PORT:-8000}:8000"
+        env_file:
+            - .env
+        environment:
+            APP_URL: "${APP_URL:-http://localhost:${APP_PORT:-8000}}"
+            DB_HOST: db
+            DB_CONNECTION: pgsql
+            REDIS_HOST: redis
+            CACHE_STORE: redis
+            SESSION_DRIVER: redis
+            QUEUE_CONNECTION: redis
+        depends_on:
+            db:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        volumes:
+            - posty-storage:/var/www/html/storage
+        healthcheck:
+            test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',8000) ? 0 : 1);"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 30s
+        restart: unless-stopped
+
+    horizon:
+        image: ${POSTY_IMAGE:-ghcr.io/your-username/posty:latest}
+        container_name: posty-horizon
+        command: ["php", "artisan", "horizon"]
+        env_file:
+            - .env
+        environment:
+            DB_HOST: db
+            DB_CONNECTION: pgsql
+            REDIS_HOST: redis
+            CACHE_STORE: redis
+            SESSION_DRIVER: redis
+            QUEUE_CONNECTION: redis
+        depends_on:
+            app:
+                condition: service_healthy
+        volumes:
+            - posty-storage:/var/www/html/storage
+        restart: unless-stopped
+
+    scheduler:
+        image: ${POSTY_IMAGE:-ghcr.io/your-username/posty:latest}
+        container_name: posty-scheduler
+        command: ["php", "artisan", "schedule:work"]
+        env_file:
+            - .env
+        environment:
+            DB_HOST: db
+            DB_CONNECTION: pgsql
+            REDIS_HOST: redis
+            CACHE_STORE: redis
+            SESSION_DRIVER: redis
+            QUEUE_CONNECTION: redis
+        depends_on:
+            app:
+                condition: service_healthy
+        volumes:
+            - posty-storage:/var/www/html/storage
+        restart: unless-stopped
+
+    db:
+        image: pgvector/pgvector:pg16
+        container_name: posty-db
+        environment:
+            POSTGRES_DB: "${DB_DATABASE:-posty}"
+            POSTGRES_USER: "${DB_USERNAME:-posty}"
+            POSTGRES_PASSWORD: "${DB_PASSWORD:-secret}"
+        volumes:
+            - posty-db-data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-posty} -d ${DB_DATABASE:-posty}"]
+            interval: 5s
+            timeout: 5s
+            retries: 12
+        restart: unless-stopped
+
+    redis:
+        image: redis:7-alpine
+        container_name: posty-redis
+        command: ["redis-server", "--appendonly", "yes"]
+        volumes:
+            - posty-redis-data:/data
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 5s
+            retries: 12
+        restart: unless-stopped
+
+volumes:
+    posty-db-data:
+    posty-redis-data:
+    posty-storage:
