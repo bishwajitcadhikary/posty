@@ -15,3 +15,4 @@ resources/js/routes
 resources/js/wayfinder
 docker-compose.yml
 *.md
+/docker

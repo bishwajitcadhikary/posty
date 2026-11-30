@@ -1,9 +1,10 @@
 # Posty — deploy-anywhere stack using a prebuilt image (no local build, no reverse proxy).
-# Requires an image you built and pushed, e.g. `ghcr.io/you/posty:latest`.
+# Requires an image you built and pushed (default `bishwajitcadhikary/posty:latest`; override with POSTY_IMAGE).
 #
-#   cp .env.deploy.example .env
+#   cp .env.deploy.example .env      # run inside this `docker/` folder
 #   # edit .env: set POSTY_IMAGE to your pushed image, APP_KEY, secrets
-#   docker compose -f docker-compose.deploy.yml up -d
+#   docker compose -f docker/docker-compose.deploy.yml up -d
+#   # (or, inside this folder: `docker compose -f docker-compose.deploy.yml up -d`)
 #
 # App is exposed directly on http://<host>:${APP_PORT:-8000}
 
@@ -11,7 +12,7 @@ name: posty
 
 services:
     app:
-        image: ${POSTY_IMAGE:-ghcr.io/your-username/posty:latest}
+        image: ${POSTY_IMAGE:-bishwajitcadhikary/posty:latest}
         container_name: posty-app
         ports:
             - "${APP_PORT:-8000}:8000"
@@ -41,7 +42,7 @@ services:
         restart: unless-stopped
 
     horizon:
-        image: ${POSTY_IMAGE:-ghcr.io/your-username/posty:latest}
+        image: ${POSTY_IMAGE:-bishwajitcadhikary/posty:latest}
         container_name: posty-horizon
         command: ["php", "artisan", "horizon"]
         env_file:
@@ -61,7 +62,7 @@ services:
         restart: unless-stopped
 
     scheduler:
-        image: ${POSTY_IMAGE:-ghcr.io/your-username/posty:latest}
+        image: ${POSTY_IMAGE:-bishwajitcadhikary/posty:latest}
         container_name: posty-scheduler
         command: ["php", "artisan", "schedule:work"]
         env_file:
