@@ -32,13 +32,14 @@ WORKDIR /var/www/html
 # PHP runtime tuning for the `php artisan serve` built-in server
 ENV PHP_CLI_SERVER_WORKERS=4
 
-COPY composer.json composer.lock ./
+COPY . .
+
+# Laravel needs these writable; `artisan` must exist before composer's post-autoload-dump hook
+RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
+
 RUN composer install --no-dev --no-interaction --no-progress --optimize-autoloader
 
-COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-
-COPY . .
 
 # Build frontend assets (generates resources/js/{actions,routes,wayfinder} via Wayfinder)
 RUN npm run build
