@@ -1,106 +1,110 @@
-# Posty — self-contained stack, no reverse proxy.
-# Usage:
-#   cp .env.docker.example .env.docker
-#   # set APP_KEY (php artisan key:generate --show) in .env.docker
-#   docker compose --env-file .env.docker up -d --build
-# App is exposed directly on http://localhost:8000
+name: posty
+
+x-logging: &default-logging
+    driver: json-file
+    options:
+        max-size: "10m"
+        max-file: "3"
+
+x-app-common: &app-common
+    build:
+        context: .
+        dockerfile: docker/Dockerfile
+    env_file:
+        - path: .env
+          required: false
+    environment: &app-env
+        DB_CONNECTION: pgsql
+        DB_HOST: db
+        REDIS_HOST: redis
+        CACHE_STORE: redis
+        SESSION_DRIVER: redis
+        QUEUE_CONNECTION: redis
+    volumes:
+        - posty-storage:/var/www/html/storage
+    networks:
+        - posty
+    restart: unless-stopped
+    logging: *default-logging
 
 services:
     app:
-        build: .
-        container_name: posty-app
+        <<: *app-common
         ports:
             - "${APP_PORT:-8000}:8000"
-        env_file:
-            - .env.docker
         environment:
+            <<: *app-env
             APP_URL: "http://localhost:${APP_PORT:-8000}"
-            DB_HOST: db
-            REDIS_HOST: redis
-            CACHE_STORE: redis
-            SESSION_DRIVER: redis
-            QUEUE_CONNECTION: redis
+            RUN_MIGRATIONS: "true"
         depends_on:
             db:
                 condition: service_healthy
             redis:
                 condition: service_healthy
-        volumes:
-            - posty-storage:/var/www/html/storage
         healthcheck:
-            test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',8000) ? 0 : 1);"]
+            test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/up >/dev/null || exit 1"]
             interval: 10s
             timeout: 5s
             retries: 12
             start_period: 30s
-        restart: unless-stopped
 
     horizon:
-        build: .
-        container_name: posty-horizon
+        <<: *app-common
         command: ["php", "artisan", "horizon"]
-        env_file:
-            - .env.docker
-        environment:
-            DB_HOST: db
-            REDIS_HOST: redis
-            CACHE_STORE: redis
-            SESSION_DRIVER: redis
-            QUEUE_CONNECTION: redis
+        stop_grace_period: 60s
         depends_on:
             app:
                 condition: service_healthy
-        volumes:
-            - posty-storage:/var/www/html/storage
-        restart: unless-stopped
+        healthcheck:
+            test: ["CMD-SHELL", "php artisan horizon:status | grep -q running"]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 15s
 
     scheduler:
-        build: .
-        container_name: posty-scheduler
+        <<: *app-common
         command: ["php", "artisan", "schedule:work"]
-        env_file:
-            - .env.docker
-        environment:
-            DB_HOST: db
-            REDIS_HOST: redis
-            CACHE_STORE: redis
-            SESSION_DRIVER: redis
-            QUEUE_CONNECTION: redis
         depends_on:
             app:
                 condition: service_healthy
-        volumes:
-            - posty-storage:/var/www/html/storage
-        restart: unless-stopped
 
     db:
         image: pgvector/pgvector:pg16
-        container_name: posty-db
         environment:
             POSTGRES_DB: "${DB_DATABASE:-posty}"
             POSTGRES_USER: "${DB_USERNAME:-posty}"
             POSTGRES_PASSWORD: "${DB_PASSWORD:-secret}"
         volumes:
             - posty-db-data:/var/lib/postgresql/data
+        networks:
+            - posty
         healthcheck:
             test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-posty} -d ${DB_DATABASE:-posty}"]
             interval: 5s
             timeout: 5s
             retries: 12
         restart: unless-stopped
+        logging: *default-logging
 
     redis:
         image: redis:7-alpine
-        container_name: posty-redis
         command: ["redis-server", "--appendonly", "yes"]
         volumes:
             - posty-redis-data:/data
+        networks:
+            - posty
         healthcheck:
             test: ["CMD", "redis-cli", "ping"]
             interval: 5s
             timeout: 5s
             retries: 12
         restart: unless-stopped
+        logging: *default-logging
+
+networks:
+    posty:
+        driver: bridge
 
 volumes:
     posty-db-data:
