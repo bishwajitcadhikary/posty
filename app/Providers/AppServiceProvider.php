@@ -2,11 +2,18 @@
 
 namespace App\Providers;
 
+use App\Contracts\VectorSearchDriver;
+use App\Services\Vector\InMemoryCosineSearchDriver;
+use App\Services\Vector\PgVectorSearchDriver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use SocialiteProviders\Instagram\Provider as InstagramProvider;
+use SocialiteProviders\Manager\SocialiteWasCalled;
+use SocialiteProviders\Threads\Provider as ThreadsProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -15,7 +22,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(VectorSearchDriver::class, function (): VectorSearchDriver {
+            return DB::getDriverName() === 'pgsql'
+                ? new PgVectorSearchDriver
+                : new InMemoryCosineSearchDriver;
+        });
     }
 
     /**
@@ -24,6 +35,15 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureSocialiteProviders();
+    }
+
+    protected function configureSocialiteProviders(): void
+    {
+        Event::listen(function (SocialiteWasCalled $event): void {
+            $event->extendSocialite('threads', ThreadsProvider::class);
+            $event->extendSocialite('instagram', InstagramProvider::class);
+        });
     }
 
     /**

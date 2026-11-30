@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules
+vendor
+.env
+.env.*
+!.env.example
+storage
+bootstrap/cache
+public/build
+public/hot
+public/storage
+resources/js/actions
+resources/js/routes
+resources/js/wayfinder
+docker-compose.yml
+*.md

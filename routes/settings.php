@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\AiCredentialController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -24,6 +25,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+
+    Route::get('settings/ai-providers', [AiCredentialController::class, 'index'])->name('ai-providers.index');
+    Route::post('settings/ai-providers', [AiCredentialController::class, 'store'])->name('ai-providers.store');
+    Route::delete('settings/ai-providers/{credential}', [AiCredentialController::class, 'destroy'])->name('ai-providers.destroy');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {
