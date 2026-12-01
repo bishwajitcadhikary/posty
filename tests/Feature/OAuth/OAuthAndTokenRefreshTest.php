@@ -22,11 +22,13 @@ test('oauth callback connects threads account and extends short-lived token', fu
     $user = User::factory()->create();
     $this->actingAs($user);
 
+    $longAvatarUrl = 'https://scontent-iad6-1.cdninstagram.com/v/t51.2885-19/avatar.jpg?'.str_repeat('param=value&', 60).'oe=6B14C70C';
+
     $socialiteUser = (new SocialiteUser)->map([
         'id' => 'threads-user-123',
         'nickname' => 'posty_creator',
         'name' => 'Posty Creator',
-        'avatar' => 'https://example.com/avatar.jpg',
+        'avatar' => $longAvatarUrl,
     ]);
     $socialiteUser->token = 'short-lived-token';
     $socialiteUser->refreshToken = null;
@@ -48,6 +50,7 @@ test('oauth callback connects threads account and extends short-lived token', fu
     expect($account)->not->toBeNull()
         ->and($account->platform)->toBe(SocialPlatform::Threads)
         ->and($account->handle)->toBe('posty_creator')
+        ->and($account->avatar_url)->toBe($longAvatarUrl)
         ->and($account->access_token)->toBe('long-lived-60d-token')
         ->and($account->needs_reauth)->toBeFalse();
 
