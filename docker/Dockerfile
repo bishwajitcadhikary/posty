@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ------------------------------------------------------------------------------
-# Stage 1: Base PHP + FrankenPHP runtime with required extensions
+# Stage 1: Base PHP + FrankenPHP runtime with required extensions (heavily cached)
 # ------------------------------------------------------------------------------
 FROM dunglas/frankenphp:1-php8.4-bookworm AS php-base
 
@@ -25,21 +25,42 @@ COPY docker/php/php.ini /usr/local/etc/php/conf.d/99-posty.ini
 WORKDIR /var/www/html
 
 # ------------------------------------------------------------------------------
-# Stage 2: Composer production dependencies
+# Stage 2: Composer production dependencies (cached until composer.lock changes)
 # ------------------------------------------------------------------------------
-FROM php-base AS vendor
+FROM php-base AS composer-deps
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 COPY composer.json composer.lock ./
 
-RUN composer install \
+RUN --mount=type=cache,target=/root/.composer/cache \
+    composer install \
         --no-dev \
         --no-scripts \
         --no-autoloader \
         --no-interaction \
         --no-progress \
         --prefer-dist
+
+# ------------------------------------------------------------------------------
+# Stage 3: Node dependencies (cached until package-lock.json changes)
+# ------------------------------------------------------------------------------
+FROM php-base AS node-deps
+
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+COPY package.json package-lock.json ./
+
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund
+
+# ------------------------------------------------------------------------------
+# Stage 4: App + optimized autoloader
+# ------------------------------------------------------------------------------
+FROM composer-deps AS vendor
 
 COPY app app
 COPY bootstrap bootstrap
@@ -55,23 +76,17 @@ RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sess
     && composer dump-autoload --no-dev --optimize --no-interaction
 
 # ------------------------------------------------------------------------------
-# Stage 3: Frontend build (Vite + Wayfinder)
+# Stage 5: Frontend build (Vite + Wayfinder; reuses cached node_modules)
 # ------------------------------------------------------------------------------
-FROM vendor AS assets
+FROM node-deps AS assets
 
-COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
-
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
-
+COPY --from=vendor /var/www/html /var/www/html
 COPY vite.config.ts tsconfig.json components.json ./
+
 RUN npm run build
 
 # ------------------------------------------------------------------------------
-# Stage 4: Lean production runtime (no Node, no npm, no Composer)
+# Stage 6: Lean production runtime (no Node, no npm, no Composer)
 # ------------------------------------------------------------------------------
 FROM php-base AS runtime
 
