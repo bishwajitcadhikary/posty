@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ------------------------------------------------------------------------------
-# Stage 1: Base PHP + FrankenPHP runtime with required extensions (heavily cached)
+# Stage 1: Base PHP + FrankenPHP runtime
 # ------------------------------------------------------------------------------
 FROM dunglas/frankenphp:1-php8.4-bookworm AS php-base
 
@@ -25,7 +25,7 @@ COPY docker/php/php.ini /usr/local/etc/php/conf.d/99-posty.ini
 WORKDIR /var/www/html
 
 # ------------------------------------------------------------------------------
-# Stage 2: Composer production dependencies (cached until composer.lock changes)
+# Stage 2: Composer production dependencies
 # ------------------------------------------------------------------------------
 FROM php-base AS composer-deps
 
@@ -43,7 +43,7 @@ RUN --mount=type=cache,target=/root/.composer/cache \
         --prefer-dist
 
 # ------------------------------------------------------------------------------
-# Stage 3: Node dependencies (cached until package-lock.json changes)
+# Stage 3: Node dependencies
 # ------------------------------------------------------------------------------
 FROM php-base AS node-deps
 
@@ -76,7 +76,7 @@ RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sess
     && composer dump-autoload --no-dev --optimize --no-interaction
 
 # ------------------------------------------------------------------------------
-# Stage 5: Frontend build (Vite + Wayfinder; reuses cached node_modules)
+# Stage 5: Frontend build (Vite + Wayfinder)
 # ------------------------------------------------------------------------------
 FROM node-deps AS assets
 
