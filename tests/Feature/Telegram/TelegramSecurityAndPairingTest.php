@@ -14,10 +14,10 @@ test('telegram webhook rejects missing or invalid secret token', function () {
 
     $payload = ['update_id' => 1001];
 
-    $this->postJson(route('telegram.webhook', ['webhook_key' => $bot->webhook_key]), $payload)
+    $this->postJson(route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]), $payload)
         ->assertUnauthorized();
 
-    $this->postJson(route('telegram.webhook', ['webhook_key' => $bot->webhook_key]), $payload, [
+    $this->postJson(route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]), $payload, [
         'X-Telegram-Bot-Api-Secret-Token' => 'wrong-secret',
     ])->assertUnauthorized();
 });
@@ -42,7 +42,7 @@ test('telegram pair command binds chat, authorizes sender, and allows pause/resu
         'authorized_telegram_user_ids' => [],
     ]);
 
-    $webhookUrl = route('telegram.webhook', ['webhook_key' => $bot->webhook_key]);
+    $webhookUrl = route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]);
     $headers = ['X-Telegram-Bot-Api-Secret-Token' => 'valid-tg-secret'];
 
     // 1. Pair chat as Telegram user 555001

@@ -162,7 +162,7 @@ test('telegram bundle callbacks approve, schedule, reject, and review child post
         'authorized_telegram_user_ids' => [334455],
     ]);
 
-    $tgUrl = route('telegram.webhook', ['webhook_key' => $bot->webhook_key]);
+    $tgUrl = route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]);
     $headers = ['X-Telegram-Bot-Api-Secret-Token' => 'bundle-secret'];
 
     $sendBundleCallback = function (string $action, int $campaignId, int $updateId) use ($tgUrl, $headers): void {

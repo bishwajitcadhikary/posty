@@ -189,7 +189,7 @@ test('weekly digest sends once on local monday morning and /stats responds in te
 
     // /stats Telegram command
     Telegraph::fake();
-    $this->postJson(route('telegram.webhook', ['webhook_key' => $bot->webhook_key]), [
+    $this->postJson(route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]), [
         'update_id' => 9101,
         'message' => [
             'message_id' => 501,

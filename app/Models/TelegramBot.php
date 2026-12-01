@@ -72,7 +72,7 @@ class TelegramBot extends TelegraphBot
 
     public function webhookUrl(): string
     {
-        return route('telegram.webhook', ['webhook_key' => $this->webhook_key]);
+        return route('telegraph.webhook', ['webhook_key' => $this->webhook_key]);
     }
 
     /**

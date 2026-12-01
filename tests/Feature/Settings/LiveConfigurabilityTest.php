@@ -94,7 +94,7 @@ test('pausing an account via telegram immediately halts triage and drafting', fu
     ]);
 
     $this->postJson(
-        route('telegram.webhook', ['webhook_key' => $bot->webhook_key]),
+        route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]),
         [
             'update_id' => 1,
             'message' => [

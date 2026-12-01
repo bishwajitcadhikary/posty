@@ -32,7 +32,7 @@ Route::webhooks('webhooks/linkedin', 'linkedin');
 // Inbound Telegram Bot Webhook (webhook_key + VerifyTelegramWebhookSecret, CSRF-exempt)
 Route::post('telegraph/{webhook_key}/webhook', TelegramWebhookController::class)
     ->middleware(VerifyTelegramWebhookSecret::class)
-    ->name('telegram.webhook');
+    ->name('telegraph.webhook');
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');

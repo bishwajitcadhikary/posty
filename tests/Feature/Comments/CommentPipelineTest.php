@@ -136,7 +136,7 @@ test('full happy path webhook to triage to draft to telegram approve publishes s
     $draft = CommentDraft::withoutTenantScope()->firstOrFail();
 
     // Tap Approve twice (double-tap idempotency)
-    $tgUrl = route('telegram.webhook', ['webhook_key' => $bot->webhook_key]);
+    $tgUrl = route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]);
     $tgHeaders = ['X-Telegram-Bot-Api-Secret-Token' => 'tg-secret-1'];
 
     $callbackPayload = fn (int $updateId): array => [
@@ -171,7 +171,7 @@ test('unauthorized telegram user tapping approve is rejected and nothing publish
     $draft = CommentDraft::factory()->for($user)->for($account)->create();
 
     $this->postJson(
-        route('telegram.webhook', ['webhook_key' => $bot->webhook_key]),
+        route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]),
         [
             'update_id' => 10,
             'callback_query' => [
@@ -211,7 +211,7 @@ test('edit flow via reply_to_message publishes exact verbatim text and records r
     ]));
     $this->app->instance(ThreadsConnector::class, $connector);
 
-    $tgUrl = route('telegram.webhook', ['webhook_key' => $bot->webhook_key]);
+    $tgUrl = route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]);
     $headers = ['X-Telegram-Bot-Api-Secret-Token' => 'tg-secret-1'];
 
     $this->postJson($tgUrl, [
@@ -265,7 +265,7 @@ test('reject publishes nothing and records reply_rejected while regenerate super
     $draft1 = CommentDraft::factory()->for($user)->for($account)->for($comment1)->create(['version' => 1]);
     $draft2 = CommentDraft::factory()->for($user)->for($account)->for($comment2)->create(['version' => 1]);
 
-    $tgUrl = route('telegram.webhook', ['webhook_key' => $bot->webhook_key]);
+    $tgUrl = route('telegraph.webhook', ['webhook_key' => $bot->webhook_key]);
     $headers = ['X-Telegram-Bot-Api-Secret-Token' => 'tg-secret-1'];
 
     $this->postJson($tgUrl, [
